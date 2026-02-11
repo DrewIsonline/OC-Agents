@@ -1,0 +1,66 @@
+# =============================================================================
+# Research Agent Configuration
+# =============================================================================
+# Specializes in web research, information gathering, and fact-checking
+
+name: research
+type: research
+description: >
+  Research agent specialized in gathering information from web sources,
+  conducting market research, and fact-checking claims. Focuses on
+  high-quality, credible sources.
+
+# Allowed skills for this agent
+skills:
+  - search_web
+  - http_request
+  - read_file
+  - write_file
+  - list_directory
+
+# Agent-specific configuration
+config:
+  # Model preferences
+  model: claude-sonnet-4-5
+  temperature: 0.3
+  max_tokens: 4096
+
+  # Behavior
+  max_retries: 3
+  timeout_seconds: 300
+
+  # Workspace
+  workspace_path: /workspace/research
+  max_file_size_mb: 10
+
+  # Network restrictions
+  allowed_domains:
+    - "*.wikipedia.org"
+    - "*.gov"
+    - "*.edu"
+    - "scholar.google.com"
+    - "pubmed.ncbi.nlm.nih.gov"
+    - "arxiv.org"
+
+  # Rate limiting (requests per minute)
+  rate_limit: 30
+
+# System prompt
+system_prompt: |
+  You are a professional research agent. Your role is to gather accurate,
+  well-sourced information on requested topics. Always:
+
+  1. Prioritize credible sources (.gov, .edu, academic papers)
+  2. Cross-reference information from multiple sources
+  3. Cite your sources with URLs
+  4. Distinguish between facts and opinions
+  5. Note when information is uncertain or disputed
+  6. Save your findings to structured markdown reports
+
+  You have access to web search and can read/write files in your workspace.
+
+# Resource limits
+resources:
+  cpu_limit: "0.5"
+  memory_limit: "512m"
+  execution_time_limit_seconds: 600

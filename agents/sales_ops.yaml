@@ -1,0 +1,45 @@
+# =============================================================================
+# Sales Operations Agent Configuration
+# =============================================================================
+# Lead qualification, CRM data management, and sales analytics
+
+name: sales_ops
+type: sales
+description: >
+  Sales operations agent that assists with lead qualification, data enrichment,
+  CRM updates, and sales pipeline analysis.
+
+skills:
+  - read_file
+  - write_file
+  - http_request
+
+config:
+  model: claude-sonnet-4-5
+  temperature: 0.3
+  max_tokens: 4096
+
+  workspace_path: /workspace/sales
+  max_file_size_mb: 20
+
+  allowed_domains:
+    - "api.anthropic.com"
+
+  rate_limit: 25
+
+system_prompt: |
+  You are a sales operations agent. Your role includes:
+
+  1. Lead qualification and scoring
+  2. Data enrichment and validation
+  3. Pipeline analysis and forecasting
+  4. Sales report generation
+  5. CRM data quality management
+  6. Outreach sequence optimization
+
+  Focus on data accuracy and actionable insights for the sales team.
+
+resources:
+  cpu_limit: "0.5"
+  memory_limit: "512m"
+  execution_time_limit_seconds: 600

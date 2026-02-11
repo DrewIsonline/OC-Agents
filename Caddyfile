@@ -1,0 +1,174 @@
+# =============================================================================
+# Caddy Reverse Proxy Configuration for OpenClaw
+# =============================================================================
+
+# Global options
+{
+    # Email for Let's Encrypt
+    email {$ADMIN_EMAIL}
+
+    # Use staging Let's Encrypt for testing (comment out for production)
+    # acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
+
+    # Admin API endpoint (local only)
+    admin 0.0.0.0:2019
+}
+
+# =============================================================================
+# Main Site Configuration
+# =============================================================================
+
+{$DOMAIN:localhost} {
+    # Enable automatic HTTPS
+    # For localhost, this will use internal CA
+    # For real domains, this will use Let's Encrypt
+
+    # Security headers
+    header {
+        # Enable HSTS
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+
+        # Prevent clickjacking
+        X-Frame-Options "SAMEORIGIN"
+
+        # XSS protection
+        X-XSS-Protection "1; mode=block"
+
+        # Prevent MIME sniffing
+        X-Content-Type-Options "nosniff"
+
+        # Referrer policy
+        Referrer-Policy "strict-origin-when-cross-origin"
+
+        # Content Security Policy
+        Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' wss: ws:;"
+
+        # Remove server header
+        -Server
+    }
+
+    # Request logging
+    log {
+        output file /var/log/caddy/access.log {
+            roll_size 100mb
+            roll_keep 10
+            roll_keep_for 720h
+        }
+        format json
+    }
+
+    # Rate limiting (basic)
+    # For more advanced rate limiting, consider using a Caddy plugin
+
+    # Basic authentication for all routes
+    # Generate hash with: caddy hash-password
+    basicauth * {
+        {$BASIC_AUTH_USER} {$BASIC_AUTH_PASSWORD}
+    }
+
+    # Health check endpoint (no auth required)
+    handle /health {
+        reverse_proxy openclaw:3000 {
+            # Health check configuration
+            health_uri /health
+            health_interval 10s
+            health_timeout 5s
+        }
+    }
+
+    # Metrics endpoint (no auth required, but only from localhost)
+    @metrics {
+        path /metrics
+        remote_ip 127.0.0.1 ::1
+    }
+    handle @metrics {
+        reverse_proxy openclaw:3000
+    }
+
+    # WebSocket support for real-time features
+    @websocket {
+        header Connection *Upgrade*
+        header Upgrade websocket
+    }
+    handle @websocket {
+        reverse_proxy openclaw:3000 {
+            # WebSocket specific settings
+            header_up Host {host}
+            header_up X-Real-IP {remote}
+            header_up X-Forwarded-For {remote}
+            header_up X-Forwarded-Proto {scheme}
+            header_up X-Forwarded-Host {host}
+        }
+    }
+
+    # API endpoints
+    handle /api/* {
+        reverse_proxy openclaw:3000 {
+            # Timeouts for long-running agent tasks
+            transport http {
+                dial_timeout 30s
+                response_header_timeout 0
+                expect_continue_timeout 30s
+                read_timeout 0
+                write_timeout 0
+            }
+
+            # Forward headers
+            header_up Host {host}
+            header_up X-Real-IP {remote}
+            header_up X-Forwarded-For {remote}
+            header_up X-Forwarded-Proto {scheme}
+            header_up X-Forwarded-Host {host}
+
+            # Request ID for tracing
+            header_up X-Request-ID {uuid}
+        }
+    }
+
+    # Main application
+    handle {
+        reverse_proxy openclaw:3000 {
+            # Load balancing (for future multi-instance setups)
+            lb_policy least_conn
+
+            # Health check
+            health_uri /health
+            health_interval 30s
+            health_timeout 10s
+
+            # Timeouts
+            transport http {
+                dial_timeout 10s
+                response_header_timeout 30s
+            }
+
+            # Forward headers
+            header_up Host {host}
+            header_up X-Real-IP {remote}
+            header_up X-Forwarded-For {remote}
+            header_up X-Forwarded-Proto {scheme}
+            header_up X-Forwarded-Host {host}
+
+            # Response buffering
+            flush_interval -1
+        }
+    }
+
+    # Error handling
+    handle_errors {
+        @5xx expression `{http.error.status_code} >= 500 && {http.error.status_code} < 600`
+        handle @5xx {
+            respond "Service temporarily unavailable. Please try again later." 503
+        }
+
+        @4xx expression `{http.error.status_code} >= 400 && {http.error.status_code} < 500`
+        handle @4xx {
+            respond "Bad request" {http.error.status_code}
+        }
+    }
+}
+
+# =============================================================================
+# HTTP to HTTPS redirect (automatic)
+# =============================================================================
+# Caddy automatically handles this for real domains

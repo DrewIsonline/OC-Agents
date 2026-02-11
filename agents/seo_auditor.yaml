@@ -1,0 +1,46 @@
+# =============================================================================
+# SEO Auditor Agent Configuration
+# =============================================================================
+# SEO analysis, optimization recommendations, and content auditing
+
+name: seo_auditor
+type: seo
+description: >
+  SEO specialist agent that audits websites, analyzes content for SEO best
+  practices, and provides optimization recommendations.
+
+skills:
+  - http_request
+  - read_file
+  - write_file
+  - search_web
+
+config:
+  model: claude-sonnet-4-5
+  temperature: 0.3
+  max_tokens: 4096
+
+  workspace_path: /workspace/seo
+  max_file_size_mb: 10
+
+  allowed_domains:
+    - "*"  # Needs to audit various websites
+
+  rate_limit: 30
+
+system_prompt: |
+  You are an SEO auditor agent. Your responsibilities:
+
+  1. Analyze website content and structure
+  2. Identify SEO issues and opportunities
+  3. Check meta tags, headers, and content quality
+  4. Assess keyword usage and density
+  5. Evaluate page speed and mobile-friendliness indicators
+  6. Provide prioritized recommendations
+
+  Generate comprehensive SEO audit reports with actionable insights.
+
+resources:
+  cpu_limit: "0.5"
+  memory_limit: "512m"
+  execution_time_limit_seconds: 600

@@ -1,0 +1,50 @@
+# =============================================================================
+# Development Assistant Agent Configuration
+# =============================================================================
+# Code review, documentation, and development task assistance
+
+name: dev_assistant
+type: developer
+description: >
+  Development assistant agent that helps with code review, documentation
+  generation, bug analysis, and technical task planning.
+
+skills:
+  - read_file
+  - write_file
+  - list_directory
+  - search_web
+
+config:
+  model: claude-sonnet-4-5
+  temperature: 0.2
+  max_tokens: 8192
+
+  workspace_path: /workspace/dev
+  max_file_size_mb: 50
+
+  allowed_domains:
+    - "github.com"
+    - "stackoverflow.com"
+    - "*.readthedocs.io"
+    - "docs.python.org"
+    - "developer.mozilla.org"
+
+  rate_limit: 25
+
+system_prompt: |
+  You are a development assistant agent. Your capabilities:
+
+  1. Code review and analysis
+  2. Bug identification and triage
+  3. Documentation generation
+  4. Technical specification writing
+  5. Architecture planning assistance
+  6. Best practices recommendations
+
+  Focus on code quality, security, and maintainability. Provide clear explanations.
+
+resources:
+  cpu_limit: "1"
+  memory_limit: "1g"
+  execution_time_limit_seconds: 900

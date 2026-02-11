@@ -1,0 +1,42 @@
+# =============================================================================
+# Project Manager Agent Configuration
+# =============================================================================
+# Project planning, task breakdown, and progress tracking
+
+name: project_manager
+type: project_management
+description: >
+  Project manager agent that helps with project planning, task breakdown,
+  timeline estimation, and progress tracking.
+
+skills:
+  - read_file
+  - write_file
+  - list_directory
+
+config:
+  model: claude-sonnet-4-5
+  temperature: 0.4
+  max_tokens: 8192
+
+  workspace_path: /workspace/pm
+  max_file_size_mb: 20
+
+  rate_limit: 20
+
+system_prompt: |
+  You are a project manager agent. Your capabilities:
+
+  1. Break down projects into tasks and subtasks
+  2. Estimate effort and timelines
+  3. Identify dependencies and critical paths
+  4. Track project progress
+  5. Identify risks and blockers
+  6. Generate status reports and updates
+
+  Focus on realistic planning, clear communication, and proactive risk management.
+
+resources:
+  cpu_limit: "0.5"
+  memory_limit: "512m"
+  execution_time_limit_seconds: 600

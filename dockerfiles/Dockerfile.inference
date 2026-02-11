@@ -1,0 +1,67 @@
+# =============================================================================
+# Local LLM Inference Server Dockerfile
+# =============================================================================
+# Uses llama.cpp with CUDA support for GPU-accelerated inference
+
+FROM nvidia/cuda:12.1.0-devel-ubuntu22.04 AS builder
+
+# Install build dependencies
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    git \
+    cmake \
+    curl \
+    python3 \
+    python3-pip \
+    && rm -rf /var/lib/apt/lists/*
+
+# Clone and build llama.cpp
+WORKDIR /build
+RUN git clone https://github.com/ggerganov/llama.cpp.git && \
+    cd llama.cpp && \
+    mkdir build && \
+    cd build && \
+    cmake .. -DLLAMA_CUBLAS=ON && \
+    cmake --build . --config Release
+
+# -----------------------------------------------------------------------------
+# Production image
+# -----------------------------------------------------------------------------
+FROM nvidia/cuda:12.1.0-runtime-ubuntu22.04
+
+# Install runtime dependencies
+RUN apt-get update && apt-get install -y \
+    python3 \
+    python3-pip \
+    curl \
+    wget \
+    libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Python packages
+RUN pip3 install --no-cache-dir \
+    llama-cpp-python[server] \
+    huggingface-hub
+
+# Copy built llama.cpp
+COPY --from=builder /build/llama.cpp/build/bin /usr/local/bin
+
+# Create non-root user
+RUN useradd -m -u 1000 inference && \
+    mkdir -p /models /var/log/inference && \
+    chown -R inference:inference /models /var/log/inference
+
+# Copy entrypoint script
+COPY dockerfiles/inference-entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+USER inference
+
+WORKDIR /app
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
+    CMD curl -f http://localhost:8080/health || exit 1
+
+ENTRYPOINT ["/entrypoint.sh"]

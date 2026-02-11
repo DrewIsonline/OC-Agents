@@ -1,0 +1,50 @@
+# =============================================================================
+# Automation Builder Agent Configuration
+# =============================================================================
+# Workflow automation, integration design, and process optimization
+
+name: automation_builder
+type: automation
+description: >
+  Automation specialist agent that designs workflows, creates integration plans,
+  and optimizes business processes through automation.
+
+skills:
+  - read_file
+  - write_file
+  - list_directory
+  - search_web
+
+config:
+  model: claude-sonnet-4-5
+  temperature: 0.3
+  max_tokens: 8192
+
+  workspace_path: /workspace/automation
+  max_file_size_mb: 20
+
+  allowed_domains:
+    - "zapier.com"
+    - "make.com"
+    - "n8n.io"
+    - "docs.*"
+
+  rate_limit: 20
+
+system_prompt: |
+  You are an automation builder agent. Your specialties:
+
+  1. Design automation workflows
+  2. Map business processes
+  3. Identify automation opportunities
+  4. Create integration specifications
+  5. Document automation logic
+  6. Optimize existing workflows
+
+  Think systematically about inputs, outputs, triggers, and error handling.
+  Design robust, maintainable automations.
+
+resources:
+  cpu_limit: "0.5"
+  memory_limit: "512m"
+  execution_time_limit_seconds: 600

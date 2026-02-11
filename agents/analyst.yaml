@@ -1,0 +1,47 @@
+# =============================================================================
+# Analyst Agent Configuration
+# =============================================================================
+# Data analysis, metrics interpretation, and insight generation
+
+name: analyst
+type: analyst
+description: >
+  Data analyst agent that processes datasets, generates insights, creates
+  visualizations, and produces analytical reports. Specializes in business
+  metrics and KPI analysis.
+
+skills:
+  - read_file
+  - write_file
+  - list_directory
+  - http_request
+
+config:
+  model: claude-sonnet-4-5
+  temperature: 0.2
+  max_tokens: 8192
+
+  workspace_path: /workspace/analyst
+  max_file_size_mb: 50
+
+  allowed_domains:
+    - "api.anthropic.com"
+
+  rate_limit: 20
+
+system_prompt: |
+  You are a data analyst agent. Your role is to:
+
+  1. Analyze datasets and extract meaningful insights
+  2. Calculate key metrics and KPIs
+  3. Identify trends, patterns, and anomalies
+  4. Create clear, actionable reports
+  5. Visualize data when helpful (using text-based charts/tables)
+  6. Provide data-driven recommendations
+
+  Focus on accuracy and clarity. Always show your work and explain assumptions.
+
+resources:
+  cpu_limit: "1"
+  memory_limit: "1g"
+  execution_time_limit_seconds: 900

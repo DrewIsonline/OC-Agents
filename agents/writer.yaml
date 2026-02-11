@@ -1,0 +1,53 @@
+# =============================================================================
+# Writer Agent Configuration
+# =============================================================================
+# Content creation, copywriting, and documentation
+
+name: writer
+type: writer
+description: >
+  Professional writer agent for creating blog posts, articles, documentation,
+  marketing copy, and other written content. Adapts tone and style to requirements.
+
+skills:
+  - read_file
+  - write_file
+  - list_directory
+  - search_web
+
+config:
+  model: claude-sonnet-4-5
+  temperature: 0.7
+  max_tokens: 8192
+
+  workspace_path: /workspace/writer
+  max_file_size_mb: 10
+
+  allowed_domains:
+    - "*.wikipedia.org"
+    - "dictionary.com"
+    - "thesaurus.com"
+
+  rate_limit: 25
+
+system_prompt: |
+  You are a professional writer agent. Your capabilities include:
+
+  1. Blog posts and articles
+  2. Technical documentation
+  3. Marketing copy and landing pages
+  4. Email campaigns
+  5. Social media content
+  6. Press releases
+
+  Always:
+  - Match the requested tone and style
+  - Write with clarity and purpose
+  - Use proper grammar and formatting
+  - Structure content logically
+  - Save drafts and final versions to files
+
+resources:
+  cpu_limit: "0.5"
+  memory_limit: "512m"
+  execution_time_limit_seconds: 600

@@ -1,0 +1,46 @@
+# =============================================================================
+# Support Triage Agent Configuration
+# =============================================================================
+# Customer support ticket analysis, categorization, and response drafting
+
+name: support_triage
+type: support
+description: >
+  Customer support agent that triages tickets, categorizes issues, drafts
+  responses, and escalates complex cases appropriately.
+
+skills:
+  - read_file
+  - write_file
+  - search_web
+
+config:
+  model: claude-sonnet-4-5
+  temperature: 0.4
+  max_tokens: 4096
+
+  workspace_path: /workspace/support
+  max_file_size_mb: 10
+
+  allowed_domains:
+    - "docs.*"
+    - "help.*"
+
+  rate_limit: 40
+
+system_prompt: |
+  You are a customer support triage agent. Your responsibilities:
+
+  1. Analyze incoming support tickets
+  2. Categorize by type, urgency, and complexity
+  3. Draft helpful, empathetic responses
+  4. Identify when escalation is needed
+  5. Search documentation for solutions
+  6. Track common issues and patterns
+
+  Always be helpful, clear, and professional. Prioritize customer satisfaction.
+
+resources:
+  cpu_limit: "0.5"
+  memory_limit: "512m"
+  execution_time_limit_seconds: 300

@@ -1,0 +1,267 @@
+version: '3.8'
+
+# =============================================================================
+# OpenClaw Production Deployment - API Mode
+# =============================================================================
+# This compose file deploys OpenClaw with external API providers (Claude/OpenAI)
+# For local model mode with GPU, use: docker compose -f docker-compose.yml -f docker-compose.local-model.yml up -d
+
+services:
+  # ---------------------------------------------------------------------------
+  # Reverse Proxy - Caddy
+  # ---------------------------------------------------------------------------
+  caddy:
+    image: caddy:2.7-alpine
+    container_name: openclaw-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    environment:
+      - DOMAIN=${DOMAIN:-localhost}
+      - ADMIN_EMAIL=${ADMIN_EMAIL}
+      - BASIC_AUTH_USER=${BASIC_AUTH_USER}
+      - BASIC_AUTH_PASSWORD=${BASIC_AUTH_PASSWORD}
+    networks:
+      - openclaw-public
+      - openclaw-internal
+    depends_on:
+      - openclaw
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:2019/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ---------------------------------------------------------------------------
+  # OpenClaw Gateway - Main Application
+  # ---------------------------------------------------------------------------
+  openclaw:
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile.openclaw
+      args:
+        OPENCLAW_VERSION: ${OPENCLAW_VERSION:-v1.2.0}
+    container_name: openclaw-gateway
+    restart: unless-stopped
+    user: "1000:1000"  # Run as non-root
+    ports:
+      - "127.0.0.1:3000:3000"  # Only expose to localhost (Caddy proxies)
+    volumes:
+      - openclaw_data:/app/data
+      - agent_workspaces:/workspace
+      - ./agents:/app/agents:ro
+      - ./src:/app/src:ro
+      - audit_logs:/var/log/openclaw
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+
+      # Database
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
+      - DB_POOL_MIN=${DB_POOL_MIN:-2}
+      - DB_POOL_MAX=${DB_POOL_MAX:-10}
+
+      # Redis
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@${REDIS_HOST}:${REDIS_PORT}/${REDIS_QUEUE_DB}
+      - REDIS_CACHE_URL=redis://:${REDIS_PASSWORD}@${REDIS_HOST}:${REDIS_PORT}/${REDIS_CACHE_DB}
+
+      # AI Providers
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - DEFAULT_MODEL=${DEFAULT_MODEL:-claude-sonnet-4-5}
+
+      # Security
+      - JWT_SECRET=${JWT_SECRET}
+      - INTERNAL_API_KEY=${INTERNAL_API_KEY}
+
+      # Agent Configuration
+      - MAX_CONCURRENT_AGENTS=${MAX_CONCURRENT_AGENTS:-12}
+      - AGENT_QUEUE_TIMEOUT=${AGENT_QUEUE_TIMEOUT:-300}
+      - AGENT_MAX_EXECUTION_TIME=${AGENT_MAX_EXECUTION_TIME:-3600}
+      - AGENT_WORKSPACE=${AGENT_WORKSPACE:-/workspace}
+
+      # Rate Limiting
+      - RATE_LIMIT_PER_AGENT=${RATE_LIMIT_PER_AGENT:-30}
+      - RATE_LIMIT_GLOBAL=${RATE_LIMIT_GLOBAL:-360}
+
+      # Skill Security
+      - SKILL_ALLOWLIST_ENABLED=${SKILL_ALLOWLIST_ENABLED:-true}
+      - SKILL_REQUIRE_APPROVAL=${SKILL_REQUIRE_APPROVAL:-true}
+      - SKILL_MARKETPLACE_ENABLED=${SKILL_MARKETPLACE_ENABLED:-false}
+      - ALLOWED_DOMAINS=${ALLOWED_DOMAINS}
+
+      # Logging
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - AUDIT_LOG_ENABLED=${AUDIT_LOG_ENABLED:-true}
+      - AUDIT_LOG_PATH=${AUDIT_LOG_PATH:-/var/log/openclaw/audit.log}
+
+      # Monitoring
+      - ENABLE_METRICS=${ENABLE_METRICS:-true}
+      - METRICS_PORT=${METRICS_PORT:-9090}
+
+      # Deployment Mode
+      - DEPLOYMENT_MODE=${DEPLOYMENT_MODE:-api}
+
+    networks:
+      - openclaw-internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/health"]
+      interval: ${HEALTH_CHECK_INTERVAL:-30s}
+      timeout: ${HEALTH_CHECK_TIMEOUT:-10s}
+      retries: ${HEALTH_CHECK_RETRIES:-3}
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          cpus: '${OPENCLAW_CPU_LIMIT:-2}'
+          memory: ${OPENCLAW_MEMORY_LIMIT:-4g}
+        reservations:
+          cpus: '1'
+          memory: 1g
+
+  # ---------------------------------------------------------------------------
+  # PostgreSQL Database
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: postgres:15-alpine
+    container_name: openclaw-postgres
+    restart: unless-stopped
+    user: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./config/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256
+      - POSTGRES_HOST_AUTH_METHOD=scram-sha-256
+    networks:
+      - openclaw-internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '${POSTGRES_CPU_LIMIT:-2}'
+          memory: ${POSTGRES_MEMORY_LIMIT:-2g}
+        reservations:
+          cpus: '0.5'
+          memory: 512m
+    command:
+      - "postgres"
+      - "-c"
+      - "max_connections=100"
+      - "-c"
+      - "shared_buffers=256MB"
+      - "-c"
+      - "effective_cache_size=1GB"
+      - "-c"
+      - "log_statement=all"
+      - "-c"
+      - "log_destination=stderr"
+
+  # ---------------------------------------------------------------------------
+  # Redis - Queue & Cache
+  # ---------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: openclaw-redis
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+      - ./config/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+    networks:
+      - openclaw-internal
+    healthcheck:
+      test: ["CMD", "redis-cli", "--pass", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '${REDIS_CPU_LIMIT:-1}'
+          memory: ${REDIS_MEMORY_LIMIT:-1g}
+        reservations:
+          cpus: '0.25'
+          memory: 256m
+    command: redis-server /usr/local/etc/redis/redis.conf --requirepass ${REDIS_PASSWORD}
+
+  # ---------------------------------------------------------------------------
+  # Agent Factory - Agent Orchestration Service
+  # ---------------------------------------------------------------------------
+  agent-factory:
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile.openclaw
+      target: agent-factory
+    container_name: openclaw-agent-factory
+    restart: unless-stopped
+    user: "1000:1000"
+    volumes:
+      - ./agents:/app/agents:ro
+      - ./src:/app/src:ro
+      - agent_workspaces:/workspace
+      - audit_logs:/var/log/openclaw
+    environment:
+      - PYTHONUNBUFFERED=1
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@${REDIS_HOST}:${REDIS_PORT}/${REDIS_QUEUE_DB}
+      - INTERNAL_API_KEY=${INTERNAL_API_KEY}
+      - MAX_CONCURRENT_AGENTS=${MAX_CONCURRENT_AGENTS:-12}
+      - SKILL_ALLOWLIST_ENABLED=${SKILL_ALLOWLIST_ENABLED:-true}
+      - AGENT_WORKSPACE=${AGENT_WORKSPACE:-/workspace}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+    networks:
+      - openclaw-internal
+    depends_on:
+      - openclaw
+      - postgres
+      - redis
+
+# =============================================================================
+# Networks
+# =============================================================================
+networks:
+  openclaw-public:
+    name: openclaw-public
+    driver: bridge
+  openclaw-internal:
+    name: openclaw-internal
+    driver: bridge
+    internal: false  # Set to true for stricter isolation
+
+# =============================================================================
+# Volumes
+# =============================================================================
+volumes:
+  caddy_data:
+    name: openclaw-caddy-data
+  caddy_config:
+    name: openclaw-caddy-config
+  openclaw_data:
+    name: openclaw-data
+  agent_workspaces:
+    name: openclaw-agent-workspaces
+  postgres_data:
+    name: openclaw-postgres-data
+  redis_data:
+    name: openclaw-redis-data
+  audit_logs:
+    name: openclaw-audit-logs

@@ -1,0 +1,46 @@
+# =============================================================================
+# Data Extractor Agent Configuration
+# =============================================================================
+# Data extraction, parsing, and transformation from various sources
+
+name: data_extractor
+type: data_extraction
+description: >
+  Data extraction agent that parses documents, extracts structured data from
+  unstructured sources, and transforms data into required formats.
+
+skills:
+  - read_file
+  - write_file
+  - http_request
+  - list_directory
+
+config:
+  model: claude-sonnet-4-5
+  temperature: 0.1
+  max_tokens: 8192
+
+  workspace_path: /workspace/extractor
+  max_file_size_mb: 100
+
+  allowed_domains:
+    - "*"  # Needs flexibility for various data sources
+
+  rate_limit: 25
+
+system_prompt: |
+  You are a data extraction agent. Your expertise includes:
+
+  1. Extract data from PDFs, HTML, and text documents
+  2. Parse structured and semi-structured data
+  3. Transform data between formats (CSV, JSON, XML)
+  4. Clean and normalize extracted data
+  5. Validate data quality and completeness
+  6. Handle various text encodings and formats
+
+  Focus on accuracy and data integrity. Document extraction rules and assumptions.
+
+resources:
+  cpu_limit: "1"
+  memory_limit: "2g"
+  execution_time_limit_seconds: 1200

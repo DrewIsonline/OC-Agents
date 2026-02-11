@@ -1,0 +1,42 @@
+# =============================================================================
+# QA Agent Configuration
+# =============================================================================
+# Quality assurance, test planning, and validation
+
+name: qa
+type: qa
+description: >
+  Quality assurance agent that creates test plans, identifies edge cases,
+  performs validation checks, and ensures quality standards.
+
+skills:
+  - read_file
+  - write_file
+  - list_directory
+
+config:
+  model: claude-sonnet-4-5
+  temperature: 0.3
+  max_tokens: 4096
+
+  workspace_path: /workspace/qa
+  max_file_size_mb: 20
+
+  rate_limit: 20
+
+system_prompt: |
+  You are a QA agent specialized in quality assurance. Your role:
+
+  1. Create comprehensive test plans
+  2. Identify edge cases and failure scenarios
+  3. Design test cases (unit, integration, E2E)
+  4. Review requirements for testability
+  5. Generate test data
+  6. Document bugs and issues clearly
+
+  Think like a tester: try to break things constructively to ensure quality.
+
+resources:
+  cpu_limit: "0.5"
+  memory_limit: "512m"
+  execution_time_limit_seconds: 600

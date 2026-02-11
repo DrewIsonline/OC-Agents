@@ -1,0 +1,26 @@
+NGrok token- 2.7.26- for openclaw (OC-Agents)
+
+39LZyj1KVf9xVX4ejixsEFXKAKj_7hYiov7jrdkywj5vvKpBN
+
+--------------------------------------------------------------
+
+Commnand line
+
+ngrok config add-authtoken 39LZyj1KVf9xVX4ejixsEFXKAKj_7hYiov7jrdkywj5vvKpBN
+
+
+-------------------------------------------------------------------
+
+Config File command
+
+version: 3
+agent:
+  authtoken: 39LZyj1KVf9xVX4ejixsEFXKAKj_7hYiov7jrdkywj5vvKpBN
+
+
+
+
+
+ENV variables
+
+export NGROK_AUTHTOKEN=39LZyj1KVf9xVX4ejixsEFXKAKj_7hYiov7jrdkywj5vvKpBN
